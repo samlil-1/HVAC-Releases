@@ -1,0 +1,27 @@
+name: Release
+# tools/release.py of the program sends the archive, the notes and the version to the branch "upload".
+on:
+  push:
+    branches: [upload]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          full="$(cat version.txt)"
+          [[ "$full" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+)?$ ]]
+          number="${full%%-*}"
+          name="HVAC-$number-win-x64"
+          unzip -tq "$name.zip"
+          unzip -l "$name.zip" | grep -q " $name/HVAC.Desktop.exe$"
+          gh release create "v$full" "$name.zip" --target main --latest --title "HVAC $number" --notes-file notes.md
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/upload"
